@@ -399,3 +399,24 @@ func TestApplyMergesTheExecutableBit(t *testing.T) {
 		t.Errorf("second apply = %+v, %v; want nothing", again, err)
 	}
 }
+
+// TestApplyKeepsTheFoldersExecutableBit checks that content an apply brings
+// into a file does not undo a chmod made in the folder.
+func TestApplyKeepsTheFoldersExecutableBit(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("NTFS has no executable bit")
+	}
+	isolateGit(t)
+	f := newFixture(t)
+	dir := folder(t, map[string]string{"run.sh": "old\n"})
+	f.newCheckout(dir, "c")
+	f.put("c", "run.sh", "new\n")
+	if err := os.Chmod(filepath.Join(dir, "run.sh"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	reply, err := f.reg.Apply(context.Background(), api.ApplyArgs{Checkout: "c"})
+	if err != nil || len(reply.Conflicts) != 0 {
+		t.Fatalf("apply = %+v, %v", reply, err)
+	}
+	checkHostFile(t, filepath.Join(dir, "run.sh"), "new\n", true)
+}
