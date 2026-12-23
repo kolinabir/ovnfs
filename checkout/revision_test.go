@@ -681,3 +681,32 @@ func TestNewRevisionSelfIgnoredDir(t *testing.T) {
 		}
 	}
 }
+
+// TestNewRevisionTrackedIgnoreWins reads REV's ignore file where it has one,
+// whether the folder since changed or deleted it.
+func TestNewRevisionTrackedIgnoreWins(t *testing.T) {
+	f := newFixture(t)
+	dir := revisionRepo(t)
+	write(t, filepath.Join(dir, "changed/.gitignore"), "kept\n")
+	write(t, filepath.Join(dir, "deleted/.gitignore"), "kept\n")
+	gitRun(t, dir, "add", "--all")
+	gitRun(t, dir, "commit", "-qm", "ignore files")
+	write(t, filepath.Join(dir, "changed/.gitignore"), "*\n")
+	if err := os.Remove(filepath.Join(dir, "deleted/.gitignore")); err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range []string{"changed/kept", "changed/other", "deleted/kept"} {
+		write(t, filepath.Join(dir, p), "data\n")
+	}
+	if _, err := f.reg.New(context.Background(), api.NewArgs{Dir: dir, Name: "revision", Rev: "HEAD"}); err != nil {
+		t.Fatal(err)
+	}
+	for p, want := range map[string]string{
+		"changed/kept": "data\n", "changed/other": "<absent>", "deleted/kept": "data\n",
+		"changed/.gitignore": "kept\n", "deleted/.gitignore": "kept\n",
+	} {
+		if got := f.read("revision", p); got != want {
+			t.Errorf("%s = %q, want %q", p, got, want)
+		}
+	}
+}
