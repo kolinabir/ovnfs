@@ -251,7 +251,7 @@ func mergeOverlay(h *checkoutRecord, p string, base, theirs store.File, data []b
 	if err != nil {
 		return 0, "", nil, before, err
 	}
-	out, o, reason = mergeText(s.labels, current, baseData, data, why)
+	out, o, reason = mergeText(s.labels, current, baseData, data, false, why)
 	return o, reason, out, before, nil
 }
 
